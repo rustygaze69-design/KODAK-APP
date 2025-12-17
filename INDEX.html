@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kodak Reality App - Darkroom</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; background: linear-gradient(135deg, #1a1a2e, #16213e); color: white; min-height: 100vh; }
+        .header { background: rgba(0,0,0,0.8); padding: 1rem; text-align: center; }
+        .header h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+        .tabs { display: flex; background: #0f3460; }
+        .tab { flex: 1; padding: 1rem; text-align: center; cursor: pointer; border-bottom: 3px solid transparent; transition: all 0.3s; }
+        .tab.active { background: #e94560; border-bottom-color: #fff; }
+        .tab-content { padding: 1.5rem; display: none; }
+        .tab-content.active { display: block; }
+        
+        .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+        .photo-card { position: relative; border-radius: 12px; overflow: hidden; cursor: pointer; transition: transform 0.3s; }
+        .photo-card:hover { transform: scale(1.05); }
+        .photo-card img { width: 100%; height: 100px; object-fit: cover; }
+        .photo-overlay { position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(transparent, rgba(0,0,0,0.8)); padding: 0.5rem; font-size: 0.8rem; }
+        
+        .editor-container { position: relative; width: 100%; height: 400px; background: #000; border-radius: 16px; overflow: hidden; margin-bottom: 1rem; }
+        .canvas-container { position: relative; width: 100%; height: 100%; }
+        .split-divider { position: absolute; top: 0; left: 50%; width: 4px; height: 100%; background: #e94560; cursor: ew-resize; transform: translateX(-2px); z-index: 10; }
+        .split-divider::before { content: ''; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 20px; height: 20px; background: #e94560; border-radius: 50%; }
+        
+        .controls { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
+        .control-group { display: flex; flex-direction: column; gap: 0.5rem; }
+        .slider { width: 120px; height: 4px; background: #333; border-radius: 2px; outline: none; }
+        .slider::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; background: #e94560; border-radius: 50%; cursor: pointer; }
+        select, button { padding: 0.5rem 1rem; border: none; border-radius: 8px; background: #0f3460; color: white; cursor: pointer; }
+        button.primary { background: linear-gradient(45deg, #e94560, #ff6b6b); }
+        
+        .time-anomalies { background: rgba(255,255,255,0.1); padding: 1rem; border-radius: 12px; margin-top: 1rem; }
+        .anomaly-item { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem; background: rgba(233,69,96,0.2); border-radius: 8px; margin-bottom: 0.5rem; }
+        
+        .upload-zone { border: 3px dashed #e94560; border-radius: 12px; padding: 2rem; text-align: center; margin: 1rem 0; cursor: pointer; transition: all 0.3s; }
+        .upload-zone:hover { background: rgba(233,69,96,0.1); }
+        .social-buttons { display: flex; gap: 1rem; justify-content: center; margin-top: 1rem; }
+        .social-btn { padding: 0.75rem 1.5rem; border-radius: 25px; font-weight: bold; transition: all 0.3s; }
+        .instagram { background: linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888); }
+        .tiktok { background: linear-gradient(45deg, #000, #ff0050); }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🕰️ Kodak Reality App</h1>
+        <p>Darkroom - Capture the Legacy</p>
+    </div>
+    
+    <div class="tabs">
+        <div class="tab active" onclick="switchTab('gallery')">Gallery</div>
+        <div class="tab" onclick="switchTab('editor')">Editor</div>
+        <div class="tab" onclick="switchTab('anomalies')">Time Anomalies</div>
+    </div>
+    
+    <div id="gallery" class="tab-content active">
+        <div class="photo-grid" id="photoGrid">
+            <!-- Photos will be populated here -->
+        </div>
+        <div class="upload-zone" onclick="document.getElementById('fileInput').click()">
+            📸 Upload K-Lens Photo
+            <input type="file" id="fileInput" accept="image/*" style="display: none;" onchange="loadPhoto(event)">
+        </div>
+    </div>
+    
+    <div id="editor" class="tab-content">
+        <div class="editor-container">
+            <div class="canvas-container" id="canvasContainer">
+                <canvas id="photoCanvas" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;"></canvas>
+                <div class="split-divider" id="splitDivider" draggable="true"></div>
+            </div>
+        </div>
+        
+        <div class="controls">
+            <div class="control-group">
+                <label>Time Dial</label>
+                <input type="range" class="slider" id="timeSlider" min="0" max="100" value="50" onchange="updateTimeBlend()">
+            </div>
+            <div class="control-group">
+                <label>Film</label>
+                <select id="filmSelect" onchange="applyFilmEffect()">
+                    <option value="kodachrome">Kodachrome 64</option>
+                    <option value="ektachrome">Ektachrome 100</option>
+                    <option value="trix">Tri-X 400</option>
+                    <option value="custom">Custom</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label>Grain</label>
+                <input type="range" class="slider" id="grainSlider" min="0" max="100" value="30">
+            </div>
+            <button class="primary" onclick="saveCustomPreset()">💾 Save Preset</button>
+            <button onclick="exportPhoto()">📤 Export</button>
+        </div>
+    </div>
+    
+    <div id="anomalies" class="tab-content">
+        <div class="time-anomalies">
+            <h3>🗺️ Nearby Time Anomalies</h3>
+            <div class="anomaly-item">
+                <span>🕌</span> India Gate 1980s - High
+            </div>
+            <div class="anomaly-item">
+                <span>🏰</span> Red Fort 1947 - Medium
+            </div>
+            <div class="anomaly-item">
+                <span>🛍️</span> Connaught Place 1920s - High
+            </div>
+        </div>
+        <div class="social-buttons">
+            <button class="social-btn instagram" onclick="shareToInstagram()">📸 Instagram</button>
+            <button class="social-btn tiktok" onclick="shareToTikTok()">🎵 TikTok</button>
+        </div>
+    </div>
+
+    <script>
+        let currentImage = null;
+        let splitPosition = 0.5;
+        let canvas, ctx;
+        
+        // Sample photos for demo
+        const samplePhotos = [
+            { id: 1, src: 'https://images.unsplash.com/photo-1571896349840-f9d43fa9d9f4?w=300', location: 'India Gate 2025', era: 'Present' },
+            { id: 2, src: 'https://images.unsplash.com/photo-1580130774212-63ec7b71540e?w=300', location: 'India Gate 1980s', era: 'Past' }
+        ];
+        
+        function init() {
+            canvas = document.getElementById('photoCanvas');
+            ctx = canvas.getContext('2d');
+            canvas.width = 800;
+            canvas.height = 400;
+            populateGallery();
+            setupSplitDivider();
+        }
+        
+        function populateGallery() {
+            const grid = document.getElementById('photoGrid');
+            samplePhotos.forEach(photo => {
+                const card = document.createElement('div');
+                card.className = 'photo-card';
+                card.innerHTML = `
+                    <img src="${photo.src}" alt="${photo.location}">
+                    <div class="photo-overlay">
+                        ${photo.location}<br><small>${photo.era}</small>
+                    </div>
+                `;
+                card.onclick = () => loadPhotoForEditing(photo.src);
+                grid.appendChild(card);
+            });
+        }
+        
+        function loadPhoto(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    loadPhotoForEditing(e.target.result);
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+        
+        function loadPhotoForEditing(src) {
+            currentImage = new Image();
+            currentImage.onload = () => {
+                canvas.width = 800;
+                canvas.height = 400;
+                drawSplitView();
+                switchTab('editor');
+            };
+            currentImage.src = src;
+        }
+        
+        function setupSplitDivider() {
+            const divider = document.getElementById('splitDivider');
+            let isDragging = false;
+            
+            divider.addEventListener('mousedown', (e) => {
+                isDragging = true;
+                e.preventDefault();
+            });
+            
+            document.addEventListener('mousemove', (e) => {
+                if (isDragging) {
+                    const rect = canvas.getBoundingClientRect();
+                    splitPosition = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                    divider.style.left = `${splitPosition * 100}%`;
+                    drawSplitView();
+                }
+            });
+            
+            document.addEventListener('mouseup', () => {
+                isDragging = false;
+            });
+        }
+        
+        function drawSplitView() {
+            if (!currentImage) return;
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw left side (modern)
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(0, 0, canvas.width * splitPosition, canvas.height);
+            ctx.clip();
+            ctx.drawImage(currentImage, 0, 0, canvas.width, canvas.height);
+            ctx.restore();
+            
+            // Draw right side (historical - with effects)
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(canvas.width * splitPosition, 0, canvas.width * (1 - splitPosition), canvas.height);
+            ctx.clip();
+            
+            // Apply historical effect
+            ctx.filter = 'sepia(0.4) contrast(1.1) brightness(0.9)';
+            ctx.drawImage(currentImage, 0, 0, canvas.width, canvas.height);
+            ctx.restore();
+            
+            // Add film grain
+            const grain = document.getElementById('grainSlider').value / 100;
+            if (grain > 0) {
+                ctx.fillStyle = 'rgba(0,0,0,0.03)';
+                for (let i = 0; i < 100; i++) {
+                    const x = Math.random() * canvas.width;
+                    const y = Math.random() * canvas.height;
+                    ctx.fillRect(x, y, 1, 1);
+                }
+            }
+        }
+        
+        function updateTimeBlend() {
+            drawSplitView();
+        }
+        
+        function applyFilmEffect() {
+            drawSplitView();
+        }
+        
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            
+            event.target.classList.add('active');
+            document.getElementById(tabName).classList.add('active');
+        }
+        
+        function saveCustomPreset() {
+            alert('Custom preset saved to K-Lens memory! 🔄 Bluetooth sync complete.');
+        }
+        
+        function exportPhoto() {
+            canvas.toBlob((blob) => {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'kodak-reality-photo.jpg';
+                a.click();
+            });
+        }
+        
+        function shareToInstagram() {
+            alert('Sharing to Instagram with AR metadata tag! 📱✨');
+        }
+        
+        function shareToTikTok() {
+            alert('TikTok export with 1980s overlay effect! 🎬');
+        }
+        
+        // Initialize app
+        init();
+    </script>
+</body>
+</html>
